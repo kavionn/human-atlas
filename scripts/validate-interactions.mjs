@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { createExplosionLayout } from '../app/explosion-layout.ts';
 import { PointerTap } from '../app/pointer-tap.ts';
 import { atlasTools } from '../app/agent-tools.ts';
-import { ATLAS_MODELS, SYSTEMS } from '../app/anatomy.ts';
+import { ATLAS_CONFIG, SYSTEMS } from '../app/anatomy.ts';
+import { detectRecommendedQuality, getRendererProfile } from '../app/performance.ts';
 import {
   SYSTEM_COPY,
   UI_COPY,
@@ -15,10 +16,11 @@ import {
 
 const atlasFiles = [
   { file: 'atlas.json', enQuery: 'femur', idQuery: 'jantung', expectedEnMatch: 'heart' },
-  { file: 'atlas-female.json', enQuery: 'uterus', idQuery: 'rahim', expectedEnMatch: 'uterus' },
+  { file: 'atlas-lite.json', enQuery: 'femur', idQuery: 'jantung', expectedEnMatch: 'heart' },
 ];
 
 const validSystems = new Set(SYSTEMS.map(s => s.id));
+assert.equal(validSystems.has('pregnancy'), false, 'pregnancy system should be removed');
 
 for (const { file, enQuery, idQuery, expectedEnMatch } of atlasFiles) {
   const atlas = JSON.parse(await readFile(new URL(`../public/models/${file}`, import.meta.url), 'utf8'));
@@ -72,19 +74,43 @@ for (const { file, enQuery, idQuery, expectedEnMatch } of atlasFiles) {
   console.log(`${file}: packing at desktop/mobile aspect ratios, system coverage, and bilingual search contracts passed.`);
 }
 
+// Verify low-spec / mobile automatic quality detection and renderer profiles.
+assert.equal(detectRecommendedQuality({ viewportWidth: 390, hardwareConcurrency: 8, deviceMemory: 8 }), 'lite');
+assert.equal(detectRecommendedQuality({ viewportWidth: 1280, coarsePointer: true, hardwareConcurrency: 8, deviceMemory: 8 }), 'lite');
+assert.equal(detectRecommendedQuality({ viewportWidth: 1366, hardwareConcurrency: 4, deviceMemory: 8 }), 'lite');
+assert.equal(detectRecommendedQuality({ viewportWidth: 1366, hardwareConcurrency: 8, deviceMemory: 4 }), 'lite');
+assert.equal(detectRecommendedQuality({ viewportWidth: 1440, hardwareConcurrency: 8, deviceMemory: 16, saveData: true }), 'lite');
+assert.equal(detectRecommendedQuality({ viewportWidth: 1440, hardwareConcurrency: 8, deviceMemory: 16, effectiveType: '3g' }), 'lite');
+assert.equal(detectRecommendedQuality({ viewportWidth: 1440, coarsePointer: false, hardwareConcurrency: 8, deviceMemory: 16, effectiveType: '4g' }), 'full');
+
+const mobileLite = getRendererProfile('lite', 390, 844, 3);
+assert.equal(mobileLite.antialias, false);
+assert.equal(mobileLite.pixelRatio, 1);
+assert.equal(mobileLite.usePbrEnvironment, false);
+assert.equal(mobileLite.chunkConcurrency, 2);
+
+const desktopLite = getRendererProfile('lite', 1366, 768, 2);
+assert.equal(desktopLite.antialias, false);
+assert.equal(desktopLite.pixelRatio, 1.25);
+assert.equal(desktopLite.usePbrEnvironment, false);
+
+const desktopFull = getRendererProfile('full', 1440, 900, 2);
+assert.equal(desktopFull.antialias, true);
+assert.equal(desktopFull.pixelRatio, 2);
+assert.equal(desktopFull.usePbrEnvironment, true);
+assert.equal(desktopFull.chunkConcurrency, 3);
+
 // Verify Indonesian glossary, subtitle fallback, explanations, and copy hygiene.
 assert.equal(translateStructureName('heart', 'id'), 'Jantung');
 assert.equal(translateStructureName('heart', 'en'), 'heart');
-assert.equal(translateStructureName('uterus', 'id'), 'Rahim (Uterus)');
-assert.equal(translateStructureName('mammary gland L', 'id'), 'Kelenjar Susu (Payudara) Kiri');
 assert.equal(translateStructureName('right kidney', 'id'), 'Ginjal Kanan');
 assert.equal(getStructureSubtitle('heart', 'id'), 'heart');
 assert.equal(getStructureSubtitle('heart', 'en'), null);
-assert.equal(getExplanation('uterus', 'reproductive', 'id').isSpecific, true);
-assert.equal(getExplanation('uterus', 'reproductive', 'en').isSpecific, true);
+assert.equal(getExplanation('heart', 'cardiac', 'id').isSpecific, true);
+assert.equal(getExplanation('heart', 'cardiac', 'en').isSpecific, true);
 assert.equal(getExplanation('unmapped structure', 'skeletal', 'id').isSpecific, false);
-assert.ok(ATLAS_MODELS.male.url.endsWith('atlas.json'));
-assert.ok(ATLAS_MODELS.female.url.endsWith('atlas-female.json'));
+assert.ok(ATLAS_CONFIG.urls.full.endsWith('atlas.json'));
+assert.ok(ATLAS_CONFIG.urls.lite.endsWith('atlas-lite.json'));
 
 for (const loc of ['id', 'en']) {
   for (const sys of SYSTEMS) {
@@ -115,4 +141,4 @@ assert.equal(tap.up(1, 10, 10), false);
 tap.down(1, 10, 10, 5);
 assert.equal(tap.up(1, 10, 10), true);
 assert.equal(createExplosionLayout([]).cells.size, 0);
-console.log('Localization, bilingual search, tap, drag, multitouch, cancellation, and empty-view checks passed.');
+console.log('Performance detection, localization, bilingual search, tap, drag, multitouch, cancellation, and empty-view checks passed.');

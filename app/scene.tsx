@@ -7,18 +7,20 @@ import { createExplosionLayout } from './explosion-layout';
 import { decodeModelResponse } from './model-download';
 import { PointerTap } from './pointer-tap';
 import { SYSTEMS, type Atlas, type Locale, type SceneState } from './anatomy';
+import { getRendererProfile, type QualityMode } from './performance';
 import { UI_COPY, translateStructureName } from './i18n';
 
 interface Props {
   atlas: Atlas;
   locale: Locale;
+  quality: QualityMode;
   state: SceneState;
   onSelect: (id: string) => void;
   onProgress: (n: number) => void;
   onError: (s: string) => void;
 }
 
-export default function AnatomyScene({ atlas, locale, state, onSelect, onProgress, onError }: Props) {
+export default function AnatomyScene({ atlas, locale, quality, state, onSelect, onProgress, onError }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef(state);
   const select = useRef(onSelect);
@@ -29,7 +31,6 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
   select.current = onSelect;
   localeRef.current = locale;
 
-  // Keep canvas accessible label synced with language switches without rebuilding WebGL.
   useEffect(() => {
     if (canvasRef.current) {
       canvasRef.current.setAttribute('aria-label', UI_COPY[locale].sceneAriaLabel);
@@ -50,19 +51,30 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
     let lastState: SceneState | null = null;
     const abort = new AbortController();
 
+    const initialProfile = getRendererProfile(
+      quality,
+      el.clientWidth || innerWidth,
+      el.clientHeight || innerHeight,
+      devicePixelRatio,
+    );
+
     let renderer: T.WebGLRenderer;
     try {
-      renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+      renderer = new T.WebGLRenderer({
+        antialias: initialProfile.antialias,
+        alpha: false,
+        powerPreference: initialProfile.powerPreference,
+      });
     } catch {
       onError(UI_COPY[localeRef.current].webglError);
       return;
     }
 
-    renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 768 ? 1.5 : 2));
+    renderer.setPixelRatio(initialProfile.pixelRatio);
     renderer.setClearColor('#f2f3f3');
     renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.toneMapping = T.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = initialProfile.usePbrEnvironment ? 1.12 : 1.06;
     el.appendChild(renderer.domElement);
     canvasRef.current = renderer.domElement;
     renderer.domElement.setAttribute('aria-label', UI_COPY[localeRef.current].sceneAriaLabel);
@@ -81,35 +93,58 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
       dirty = true;
     });
 
-    const pmrem = new T.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    const env = pmrem.fromScene(room, 0.04);
-    scene.environment = env.texture;
-    room.dispose();
-    pmrem.dispose();
+    let env: T.WebGLRenderTarget | null = null;
+    if (initialProfile.usePbrEnvironment) {
+      const pmrem = new T.PMREMGenerator(renderer);
+      const room = new RoomEnvironment();
+      env = pmrem.fromScene(room, 0.04);
+      scene.environment = env.texture;
+      room.dispose();
+      pmrem.dispose();
 
-    scene.add(new T.HemisphereLight(0xffffff, 0xa7acb2, 1.05));
-    const key = new T.DirectionalLight(0xfffaf4, 2.3);
-    key.position.set(-2, 4, 3);
-    scene.add(key);
-    const rim = new T.DirectionalLight(0xe9f0ff, 1.8);
-    rim.position.set(2, 2, -3);
-    scene.add(rim);
+      scene.add(new T.HemisphereLight(0xffffff, 0xa7acb2, 1.05));
+      const key = new T.DirectionalLight(0xfffaf4, 2.3);
+      key.position.set(-2, 4, 3);
+      scene.add(key);
+      const rim = new T.DirectionalLight(0xe9f0ff, 1.8);
+      rim.position.set(2, 2, -3);
+      scene.add(rim);
+    } else {
+      // Lite mode skips PMREM environment lighting to reduce mobile GPU shader cost.
+      scene.add(new T.HemisphereLight(0xffffff, 0xb7bec6, 1.42));
+      const key = new T.DirectionalLight(0xfffaf4, 1.9);
+      key.position.set(-2, 4, 3);
+      scene.add(key);
+      const rim = new T.DirectionalLight(0xe9f0ff, 1.35);
+      rim.position.set(2, 2, -3);
+      scene.add(rim);
+      const fill = new T.DirectionalLight(0xf6f8fa, 0.5);
+      fill.position.set(1, -1.5, 2.5);
+      scene.add(fill);
+    }
 
-    const ground = new T.Mesh(new T.CircleGeometry(30, 96), new T.MeshStandardMaterial({ color: 0xd5d9dc, roughness: 1 }));
+    const segs = initialProfile.stageSegments;
+    const ground = new T.Mesh(
+      new T.CircleGeometry(30, segs),
+      initialProfile.usePbrEnvironment
+        ? new T.MeshStandardMaterial({ color: 0xd5d9dc, roughness: 1 })
+        : new T.MeshLambertMaterial({ color: 0xd5d9dc }),
+    );
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.019;
     scene.add(ground);
 
     const platform = new T.Mesh(
-      new T.CylinderGeometry(0.68, 0.7, 0.028, 100),
-      new T.MeshStandardMaterial({ color: 0xeeeeec, metalness: 0.12, roughness: 0.67 }),
+      new T.CylinderGeometry(0.68, 0.7, 0.028, segs),
+      initialProfile.usePbrEnvironment
+        ? new T.MeshStandardMaterial({ color: 0xeeeeec, metalness: 0.12, roughness: 0.67 })
+        : new T.MeshPhongMaterial({ color: 0xeeeeec, shininess: 14, specular: 0x22262a }),
     );
     platform.position.y = -0.016;
     scene.add(platform);
 
     const ring = new T.Mesh(
-      new T.RingGeometry(0.63, 0.632, 128),
+      new T.RingGeometry(0.63, 0.632, segs),
       new T.MeshBasicMaterial({ color: 0x8c969f, transparent: true, opacity: 0.4, side: T.DoubleSide }),
     );
     ring.rotation.x = -Math.PI / 2;
@@ -117,7 +152,7 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
     scene.add(ring);
 
     const innerRing = new T.Mesh(
-      new T.RingGeometry(0.55, 0.551, 128),
+      new T.RingGeometry(0.55, 0.551, segs),
       new T.MeshBasicMaterial({ color: 0xa4aeb8, transparent: true, opacity: 0.16, side: T.DoubleSide }),
     );
     innerRing.rotation.x = -Math.PI / 2;
@@ -136,9 +171,23 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
     const materials: T.Material[] = [];
     const geometries: T.BufferGeometry[] = [];
     const pickers: (T.Mesh | undefined)[] = [];
-    const centers = atlas.parts.map(p =>
-      new T.Vector3().fromArray(p.bounds[0]).add(new T.Vector3().fromArray(p.bounds[1])).multiplyScalar(0.5),
-    );
+    const systemMeshes = new Map<string, T.Mesh[]>();
+
+    const systemIndexMap = new Map(SYSTEMS.map((s, idx) => [s.id, idx]));
+    const partSysIdx = new Uint8Array(atlas.parts.length);
+    const sysSin = new Float32Array(SYSTEMS.length);
+    const sysCos = new Float32Array(SYSTEMS.length);
+    for (let i = 0; i < SYSTEMS.length; i++) {
+      const angle = (i / SYSTEMS.length) * Math.PI * 2;
+      sysSin[i] = Math.sin(angle) * 0.48;
+      sysCos[i] = Math.cos(angle) * 0.48;
+    }
+    const activeSystemFlags = new Uint8Array(SYSTEMS.length);
+
+    const centers = atlas.parts.map((p, i) => {
+      partSysIdx[i] = systemIndexMap.get(p.system) ?? 0;
+      return new T.Vector3().fromArray(p.bounds[0]).add(new T.Vector3().fromArray(p.bounds[1])).multiplyScalar(0.5);
+    });
     const offsets: T.Vector3[] = [];
     const bounds = atlas.parts.map(
       p => new T.Box3(new T.Vector3().fromArray(p.bounds[0]), new T.Vector3().fromArray(p.bounds[1])),
@@ -197,31 +246,45 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
     };
 
     const materialFor = (system: string) => {
-      const m = new T.MeshStandardMaterial({
-        color: SYSTEMS.find(s => s.id === system)?.color ?? '#aebbb8',
-        metalness: 0.08,
-        roughness: 0.53,
-        side: T.DoubleSide,
-        transparent: system === 'integumentary',
-        opacity: system === 'integumentary' ? 0.1 : 1,
-        depthWrite: system !== 'integumentary',
-      });
+      const color = SYSTEMS.find(s => s.id === system)?.color ?? '#aebbb8';
+      const isSurface = system === 'integumentary';
+      const m = initialProfile.usePbrEnvironment
+        ? new T.MeshStandardMaterial({
+            color,
+            metalness: 0.08,
+            roughness: 0.53,
+            side: T.DoubleSide,
+            transparent: isSurface,
+            opacity: isSurface ? 0.1 : 1,
+            depthWrite: !isSurface,
+          })
+        : new T.MeshPhongMaterial({
+            color,
+            shininess: 18,
+            specular: 0x20262c,
+            side: T.DoubleSide,
+            transparent: isSurface,
+            opacity: isSurface ? 0.1 : 1,
+            depthWrite: !isSurface,
+          });
+
       m.onBeforeCompile = shader => {
         shader.uniforms.partState = { value: partTexture };
         shader.uniforms.selectionState = { value: selectionTexture };
         shader.uniforms.stateWidth = { value: width };
         shader.vertexShader =
-          'attribute float partIndex; uniform sampler2D partState; uniform sampler2D selectionState; uniform float stateWidth; varying float partVisible; varying float partSelected;\n' +
+          'attribute float partIndex; uniform sampler2D partState; uniform sampler2D selectionState; uniform float stateWidth; varying float partSelected;\n' +
           shader.vertexShader;
         shader.vertexShader = shader.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nvec2 stateUv = vec2((partIndex + 0.5) / stateWidth, 0.5); vec4 state = texture2D(partState, stateUv); transformed += state.xyz; partVisible = state.w; partSelected = texture2D(selectionState, stateUv).r;',
+          '#include <begin_vertex>\nvec2 stateUv = vec2((partIndex + 0.5) / stateWidth, 0.5); vec4 state = texture2D(partState, stateUv); transformed += state.xyz; float partVisible = state.w; partSelected = texture2D(selectionState, stateUv).r;',
         );
-        shader.fragmentShader = 'varying float partVisible; varying float partSelected;\n' + shader.fragmentShader;
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <clipping_planes_fragment>',
-          '#include <clipping_planes_fragment>\nif (partVisible < 0.5) discard;',
+        // Cull hidden parts in clip space before rasterization to preserve hardware Early-Z.
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\nif (partVisible < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }',
         );
+        shader.fragmentShader = 'varying float partSelected;\n' + shader.fragmentShader;
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <color_fragment>',
           '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.85, 0.78), partSelected * 0.75);',
@@ -244,29 +307,42 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
       const groups = new Map<string, T.BufferGeometry[]>();
       atlas.parts.forEach((p, i) => {
         if (p.chunk !== ci) return;
-        const g = new T.BufferGeometry();
-        g.setAttribute('position', new T.BufferAttribute(new Float32Array(buffer, p.positions, p.vertexCount * 3), 3));
-        // GPU normalized signed-short normals keep the complete atlas compact in memory.
-        g.setAttribute('normal', new T.BufferAttribute(new Int16Array(buffer, p.normals, p.vertexCount * 3), 3, true));
-        g.setIndex(new T.BufferAttribute(new Uint32Array(buffer, p.indices, p.indexCount), 1));
-        g.boundingBox = bounds[i].clone();
-        g.computeBoundingSphere();
-        const pick = new T.Mesh(g);
+        const posAttr = new T.BufferAttribute(new Float32Array(buffer, p.positions, p.vertexCount * 3), 3);
+        const normAttr = new T.BufferAttribute(new Int16Array(buffer, p.normals, p.vertexCount * 3), 3, true);
+        const idxAttr = new T.BufferAttribute(new Uint32Array(buffer, p.indices, p.indexCount), 1);
+
+        // Raycast pickers only need positions and indices, saving normal and partIndex RAM.
+        const pickGeo = new T.BufferGeometry();
+        pickGeo.setAttribute('position', posAttr);
+        pickGeo.setIndex(idxAttr);
+        pickGeo.boundingBox = bounds[i].clone();
+        pickGeo.computeBoundingSphere();
+        const pick = new T.Mesh(pickGeo);
         pick.matrixAutoUpdate = false;
         pickers[i] = pick;
-        geometries.push(g);
-        g.setAttribute('partIndex', new T.BufferAttribute(new Float32Array(p.vertexCount).fill(i), 1));
+        geometries.push(pickGeo);
+
+        const mergeGeo = new T.BufferGeometry();
+        mergeGeo.setAttribute('position', posAttr);
+        mergeGeo.setAttribute('normal', normAttr);
+        mergeGeo.setAttribute('partIndex', new T.BufferAttribute(new Float32Array(p.vertexCount).fill(i), 1));
+        mergeGeo.setIndex(idxAttr);
+
         const list = groups.get(p.system) ?? [];
-        list.push(g);
+        list.push(mergeGeo);
         groups.set(p.system, list);
       });
 
       groups.forEach((gs, system) => {
         const geometry = mergeGeometries(gs, false);
+        for (const temp of gs) temp.dispose();
         if (!geometry) throw new Error('Could not assemble anatomy geometry.');
         geometries.push(geometry);
         const mesh = new T.Mesh(geometry, mats.get(system as never) ?? materialFor(system));
         mesh.frustumCulled = false;
+        const list = systemMeshes.get(system) ?? [];
+        list.push(mesh);
+        systemMeshes.set(system, list);
         scene.add(mesh);
       });
 
@@ -274,13 +350,18 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
       loaded++;
       onProgress(Math.round((loaded / atlas.chunks.length) * 100));
       dirty = true;
+
+      // Yield a frame so mobile browsers can paint progress smoothly between chunks.
+      if (!disposed) {
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      }
     };
 
     (async () => {
       try {
         let cursor = 0;
         await Promise.all(
-          Array.from({ length: 3 }, async () => {
+          Array.from({ length: initialProfile.chunkConcurrency }, async () => {
             while (cursor < atlas.chunks.length) {
               const i = cursor++;
               await loadChunk(i);
@@ -328,7 +409,8 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
     const resize = () => {
       layoutKey = '';
       lastState = null;
-      renderer.setPixelRatio(Math.min(devicePixelRatio, el.clientWidth < 768 || el.clientHeight < 600 ? 1.5 : 2));
+      const profile = getRendererProfile(quality, el.clientWidth, el.clientHeight, devicePixelRatio);
+      renderer.setPixelRatio(profile.pixelRatio);
       camera.aspect = el.clientWidth / el.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(el.clientWidth, el.clientHeight);
@@ -342,6 +424,7 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
     const tap = new PointerTap();
     const worldBox = new T.Box3();
     const hitPoint = new T.Vector3();
+    const translateVec = new T.Vector3();
 
     const down = (e: PointerEvent) => {
       hover.hidden = true;
@@ -378,16 +461,22 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
       let nearest = Infinity;
       let found = -1;
       const hasSolid = atlas.parts.some((p, i) => p.system !== 'integumentary' && data[i * 4 + 3] > 0.5);
-      pickers.forEach((mesh, i) => {
-        if (!mesh || data[i * 4 + 3] < 0.5 || (hasSolid && atlas.parts[i].system === 'integumentary')) return;
-        worldBox.copy(bounds[i]).translate(mesh.position);
-        if (!raycaster.ray.intersectBox(worldBox, hitPoint)) return;
+      for (let i = 0; i < pickers.length; i++) {
+        const mesh = pickers[i];
+        const off = i * 4;
+        if (!mesh || data[off + 3] < 0.5 || (hasSolid && atlas.parts[i].system === 'integumentary')) continue;
+        translateVec.set(data[off], data[off + 1], data[off + 2]);
+        worldBox.copy(bounds[i]).translate(translateVec);
+        if (!raycaster.ray.intersectBox(worldBox, hitPoint)) continue;
+        mesh.position.copy(translateVec);
+        mesh.updateMatrix();
+        mesh.updateMatrixWorld(true);
         const hits = raycaster.intersectObject(mesh, false);
         if (hits[0] && hits[0].distance < nearest) {
           nearest = hits[0].distance;
           found = i;
         }
-      });
+      }
       if (found < 0 && amount > 0.45) {
         found = findTarget(e.clientX - rect.left, e.clientY - rect.top, e.pointerType === 'touch' ? 24 : 16);
       }
@@ -426,46 +515,72 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
           const layout = createExplosionLayout(visibleParts, camera.aspect);
           packingWidth = layout.width;
           packingHeight = layout.height;
-          atlas.parts.forEach((p, i) => {
-            const cell = layout.cells.get(p.id);
+          for (let i = 0; i < atlas.parts.length; i++) {
+            const cell = layout.cells.get(atlas.parts[i].id);
             offsets[i] = cell ? new T.Vector3(cell.x, cell.y + 0.85, 0) : centers[i].clone();
-          });
+          }
           layoutKey = nextLayoutKey;
           if (amount > 0.05 && !s.isolate) fit(s.view, Math.max(0, (amount - 0.3) / 0.7));
         }
 
-        atlas.parts.forEach((p, i) => {
+        activeSystemFlags.fill(0);
+        const lowPhase = amount <= 0.45;
+        const phaseT = lowPhase ? amount / 0.45 : (amount - 0.45) / 0.55;
+
+        for (let i = 0; i < atlas.parts.length; i++) {
+          const p = atlas.parts[i];
           const c = centers[i];
           const destination = offsets[i];
-          let dx = 0;
-          let dy = 0;
-          let dz = 0;
-          if (amount <= 0.45) {
-            const t = amount / 0.45;
-            const group = SYSTEMS.findIndex(sys => sys.id === p.system);
-            const angle = (group / SYSTEMS.length) * Math.PI * 2;
-            dx = Math.sin(angle) * t * 0.48;
-            dy = (c.y - 0.85) * t * 0.28;
-            dz = Math.cos(angle) * t * 0.48;
+          const sysIdx = partSysIdx[i];
+          const sx = sysSin[sysIdx];
+          const sz = sysCos[sysIdx];
+
+          let dx: number;
+          let dy: number;
+          let dz: number;
+          if (lowPhase) {
+            dx = sx * phaseT;
+            dy = (c.y - 0.85) * phaseT * 0.28;
+            dz = sz * phaseT;
           } else {
-            const t = (amount - 0.45) / 0.55;
-            const group = SYSTEMS.findIndex(sys => sys.id === p.system);
-            const angle = (group / SYSTEMS.length) * Math.PI * 2;
-            dx = T.MathUtils.lerp(Math.sin(angle) * 0.48, destination.x - c.x, t);
-            dy = T.MathUtils.lerp((c.y - 0.85) * 0.28, destination.y - c.y, t);
-            dz = T.MathUtils.lerp(Math.cos(angle) * 0.48, -c.z, t);
+            dx = sx + (destination.x - c.x - sx) * phaseT;
+            const midY = (c.y - 0.85) * 0.28;
+            dy = midY + (destination.y - c.y - midY) * phaseT;
+            dz = sz + (-c.z - sz) * phaseT;
           }
+
           const selected = selection.has(p.id);
-          data.set([dx, dy, dz, (s.isolate ? selected : visible.has(p.system) || selected) ? 1 : 0], i * 4);
-          selectedData[i * 4] = selected ? 255 : 0;
-          markerPositions.set(data[i * 4 + 3] > 0.5 ? [c.x + dx, c.y + dy, c.z + dz] : [10000, 10000, 10000], i * 3);
-          const mesh = pickers[i];
-          if (mesh) {
-            mesh.position.set(dx, dy, dz);
-            mesh.updateMatrix();
-            mesh.updateMatrixWorld(true);
+          const isVisible = s.isolate ? selected : visible.has(p.system) || selected;
+          if (isVisible) activeSystemFlags[sysIdx] = 1;
+
+          const off = i * 4;
+          data[off] = dx;
+          data[off + 1] = dy;
+          data[off + 2] = dz;
+          data[off + 3] = isVisible ? 1 : 0;
+          selectedData[off] = selected ? 255 : 0;
+
+          const moff = i * 3;
+          if (isVisible) {
+            markerPositions[moff] = c.x + dx;
+            markerPositions[moff + 1] = c.y + dy;
+            markerPositions[moff + 2] = c.z + dz;
+          } else {
+            markerPositions[moff] = 10000;
+            markerPositions[moff + 1] = 10000;
+            markerPositions[moff + 2] = 10000;
           }
-        });
+        }
+
+        // Skip entire system draw calls on the CPU when no part in that system is visible.
+        for (let si = 0; si < SYSTEMS.length; si++) {
+          const meshes = systemMeshes.get(SYSTEMS[si].id);
+          if (!meshes) continue;
+          const show = activeSystemFlags[si] === 1;
+          for (let mi = 0; mi < meshes.length; mi++) {
+            meshes[mi].visible = show;
+          }
+        }
 
         partTexture.needsUpdate = true;
         selectionTexture.needsUpdate = true;
@@ -488,7 +603,8 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
           const box = new T.Box3();
           atlas.parts.forEach((p, i) => {
             if (s.selected.includes(p.id)) {
-              box.union(bounds[i].clone().translate(new T.Vector3(data[i * 4], data[i * 4 + 1], data[i * 4 + 2])));
+              translateVec.set(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
+              box.union(worldBox.copy(bounds[i]).translate(translateVec));
             }
           });
           if (!box.isEmpty()) {
@@ -552,10 +668,18 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
       if (dirty) {
         renderer.render(scene, camera);
         targets = [];
-        if (amount > 0.45) {
+        // Skip 8-corner bounding projections while the explode slider is still animating.
+        if (amount > 0.45 && !moving) {
           const hasSolid = atlas.parts.some((p, i) => p.system !== 'integumentary' && data[i * 4 + 3] > 0.5);
-          atlas.parts.forEach((p, i) => {
-            if (data[i * 4 + 3] < 0.5 || (hasSolid && p.system === 'integumentary')) return;
+          const halfW = el.clientWidth / 2;
+          const halfH = el.clientHeight / 2;
+          for (let i = 0; i < atlas.parts.length; i++) {
+            const p = atlas.parts[i];
+            const off = i * 4;
+            if (data[off + 3] < 0.5 || (hasSolid && p.system === 'integumentary')) continue;
+            const ox = data[off];
+            const oy = data[off + 1];
+            const oz = data[off + 2];
             let left = Infinity;
             let right = -Infinity;
             let top = Infinity;
@@ -563,30 +687,30 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
             for (let corner = 0; corner < 8; corner++) {
               projected
                 .set(
-                  p.bounds[corner & 1 ? 1 : 0][0] + data[i * 4],
-                  p.bounds[corner & 2 ? 1 : 0][1] + data[i * 4 + 1],
-                  p.bounds[corner & 4 ? 1 : 0][2] + data[i * 4 + 2],
+                  p.bounds[corner & 1 ? 1 : 0][0] + ox,
+                  p.bounds[corner & 2 ? 1 : 0][1] + oy,
+                  p.bounds[corner & 4 ? 1 : 0][2] + oz,
                 )
                 .project(camera);
-              const x = ((projected.x + 1) * el.clientWidth) / 2;
-              const y = ((1 - projected.y) * el.clientHeight) / 2;
-              left = Math.min(left, x);
-              right = Math.max(right, x);
-              top = Math.min(top, y);
-              bottom = Math.max(bottom, y);
+              const x = (projected.x + 1) * halfW;
+              const y = (1 - projected.y) * halfH;
+              if (x < left) left = x;
+              if (x > right) right = x;
+              if (y < top) top = y;
+              if (y > bottom) bottom = y;
             }
-            projected.copy(centers[i]).add(new T.Vector3(data[i * 4], data[i * 4 + 1], data[i * 4 + 2])).project(camera);
-            if (projected.z < -1 || projected.z > 1) return;
+            projected.set(centers[i].x + ox, centers[i].y + oy, centers[i].z + oz).project(camera);
+            if (projected.z < -1 || projected.z > 1) continue;
             targets.push({
               index: i,
-              x: ((projected.x + 1) * el.clientWidth) / 2,
-              y: ((1 - projected.y) * el.clientHeight) / 2,
+              x: (projected.x + 1) * halfW,
+              y: (1 - projected.y) * halfH,
               left,
               right,
               top,
               bottom,
             });
-          });
+          }
         }
         dirty = false;
       }
@@ -615,7 +739,7 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
           ms.forEach(m => m.dispose());
         }
       });
-      env.dispose();
+      env?.dispose();
       partTexture.dispose();
       selectionTexture.dispose();
       markerGeometry.dispose();
@@ -624,7 +748,7 @@ export default function AnatomyScene({ atlas, locale, state, onSelect, onProgres
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [atlas]);
+  }, [atlas, quality]);
 
   return <div className="scene" ref={host} />;
 }

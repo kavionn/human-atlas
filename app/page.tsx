@@ -10,27 +10,25 @@ import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/
 import { Combobox, ComboboxInput, ComboboxContent, ComboboxList, ComboboxItem, ComboboxEmpty } from '@/components/ui/combobox';
 import AnatomyScene from './scene';
 import {
-  ATLAS_MODELS,
+  ATLAS_CONFIG,
   DEFAULT_VISIBLE,
   SYSTEMS,
   type Atlas,
-  type AtlasId,
   type Concept,
   type Locale,
   type SceneState,
   type SystemId,
   type View,
 } from './anatomy';
+import { getInitialQuality, saveQuality, type QualityMode } from './performance';
 import {
   SYSTEM_COPY,
   UI_COPY,
   formatNumber,
   getExplanation,
   getInitialLocale,
-  getInitialModel,
   getStructureSubtitle,
   saveLocale,
-  saveModel,
   searchConcepts,
   translateStructureName,
 } from './i18n';
@@ -50,7 +48,7 @@ const ORGAN_PRESET: SystemId[] = ['cardiac', 'respiratory', 'digestive', 'urinar
 export default function Home() {
   const detailTitle = useRef<HTMLHeadingElement>(null);
   const [locale, setLocale] = useState<Locale>(getInitialLocale);
-  const [modelId, setModelId] = useState<AtlasId>(getInitialModel);
+  const [quality, setQuality] = useState<QualityMode>(getInitialQuality);
   const [atlas, setAtlas] = useState<Atlas | null>(null);
   const [state, setState] = useState(initial);
   const [progress, setProgress] = useState(0);
@@ -63,8 +61,8 @@ export default function Home() {
 
   const copy = UI_COPY[locale];
   const systemText = SYSTEM_COPY[locale];
-  const modelConfig = ATLAS_MODELS[modelId];
-  const modelLabel = modelId === 'male' ? copy.modelMale : copy.modelFemale;
+  const qualityLabel = quality === 'lite' ? copy.qualityLite : copy.qualityFull;
+  const atlasUrl = ATLAS_CONFIG.urls[quality];
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -73,20 +71,16 @@ export default function Home() {
   }, [locale, copy.documentTitle]);
 
   useEffect(() => {
-    saveModel(modelId);
-  }, [modelId]);
+    saveQuality(quality);
+  }, [quality]);
 
   useEffect(() => {
     const abort = new AbortController();
     setProgress(0);
     setError('');
     setAtlas(null);
-    setChosen(null);
-    setDetails(false);
-    setQuery('');
-    setState({ ...initial, visible: DEFAULT_VISIBLE });
 
-    fetch(modelConfig.url, { signal: abort.signal })
+    fetch(atlasUrl, { signal: abort.signal })
       .then(r => {
         if (!r.ok) throw new Error(UI_COPY[locale].catalogueLoadError);
         return r.json();
@@ -97,7 +91,7 @@ export default function Home() {
       });
 
     return () => abort.abort();
-  }, [modelConfig.url]);
+  }, [atlasUrl]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -131,12 +125,12 @@ export default function Home() {
     if (!atlas) return [];
     const term = query.trim();
     if (!term) {
-      return modelConfig.featuredConcepts
+      return ATLAS_CONFIG.featuredConcepts
         .map(name => atlas.concepts.find(c => c.name.toLowerCase() === name))
         .filter((x): x is Concept => !!x);
     }
     return searchConcepts(atlas.concepts, term, locale);
-  }, [atlas, query, locale, modelConfig.featuredConcepts]);
+  }, [atlas, query, locale]);
 
   const choose = (c: Concept) => {
     setChosen(c);
@@ -181,11 +175,11 @@ export default function Home() {
     setPanel(p => (p === next ? null : next));
   };
 
-  const switchModel = (next: AtlasId) => {
-    if (next === modelId) return;
+  const switchQuality = (next: QualityMode) => {
+    if (next === quality) return;
     setPanel(null);
     setAbout(false);
-    setModelId(next);
+    setQuality(next);
   };
 
   const detailTitleText = chosen ? translateStructureName(chosen.name, locale) : '';
@@ -198,19 +192,18 @@ export default function Home() {
       ? copy.captionInventory
       : state.explode > 0.05
         ? copy.captionSeparated
-        : modelId === 'male'
-          ? copy.captionAdultMale
-          : copy.captionAdultFemale;
+        : copy.captionAdultMale;
 
-  const pieceCountLabel = formatNumber(atlas?.parts.length ?? modelConfig.defaultPartsCount, locale);
+  const pieceCountLabel = formatNumber(atlas?.parts.length ?? ATLAS_CONFIG.defaultPartsCount, locale);
   const nextLocale: Locale = locale === 'id' ? 'en' : 'id';
 
   return (
-    <main className="studio">
+    <main className="studio" data-quality={quality}>
       {atlas && (
         <AnatomyScene
           atlas={atlas}
           locale={locale}
+          quality={quality}
           state={{ ...state, inspectorOpen: details && selectedParts.length > 0 }}
           onSelect={choosePart}
           onProgress={n => {
@@ -232,25 +225,27 @@ export default function Home() {
             3D
           </Badge>
         </h1>
-        <div className="identity-meta">{copy.modeledPiecesMeta(pieceCountLabel, modelConfig.sourceName)}</div>
+        <div className="identity-meta">{copy.modeledPiecesMeta(pieceCountLabel, ATLAS_CONFIG.sourceName)}</div>
 
         <div className="identity-controls">
-          <div className="model-switcher" role="group" aria-label={copy.modelGroupLabel}>
+          <div className="quality-switcher" role="group" aria-label={copy.qualityGroupLabel}>
             <button
               type="button"
-              className={modelId === 'male' ? 'active' : ''}
-              aria-pressed={modelId === 'male'}
-              onClick={() => switchModel('male')}
+              className={quality === 'lite' ? 'active' : ''}
+              aria-pressed={quality === 'lite'}
+              title={copy.qualityLiteTitle}
+              onClick={() => switchQuality('lite')}
             >
-              {copy.modelMale}
+              {copy.qualityLite}
             </button>
             <button
               type="button"
-              className={modelId === 'female' ? 'active' : ''}
-              aria-pressed={modelId === 'female'}
-              onClick={() => switchModel('female')}
+              className={quality === 'full' ? 'active' : ''}
+              aria-pressed={quality === 'full'}
+              title={copy.qualityFullTitle}
+              onClick={() => switchQuality('full')}
             >
-              {copy.modelFemale}
+              {copy.qualityFull}
             </button>
           </div>
 
@@ -525,7 +520,7 @@ export default function Home() {
         <div className="loading glass" role="status">
           <Activity size={18} aria-hidden="true" />
           <div>
-            <strong>{copy.loadingTitle(modelLabel)}</strong>
+            <strong>{copy.loadingTitle(qualityLabel)}</strong>
             <span>{copy.loadingProgress(progress, pieceCountLabel)}</span>
             <div className="loading-track">
               <i style={{ width: `${progress}%` }} />
@@ -578,7 +573,7 @@ export default function Home() {
                 {selectedParts.length > 50 && <p>{copy.morePiecesNote(formatNumber(selectedParts.length - 50, locale))}</p>}
               </div>
             )}
-            <a className="source-link" href={modelConfig.sourceUrl} target="_blank" rel="noreferrer">
+            <a className="source-link" href={ATLAS_CONFIG.sourceUrl} target="_blank" rel="noreferrer">
               {copy.viewAnatomicalSource} <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </div>
@@ -618,11 +613,6 @@ export default function Home() {
               <br />
               {copy.aboutMaleBody}
             </p>
-            <p>
-              <strong>{copy.aboutFemaleHeading}</strong>
-              <br />
-              {copy.aboutFemaleBody}
-            </p>
             <p>{copy.aboutCaveat}</p>
             <p>{copy.aboutDisclaimer}</p>
             <h3>{copy.aboutSourcesHeading}</h3>
@@ -635,13 +625,6 @@ export default function Home() {
             </a>
             <a href="https://academic.oup.com/nar/article/37/suppl_1/D782/1000752" target="_blank" rel="noreferrer">
               {copy.aboutSourcePublication} <ArrowUpRight size={14} aria-hidden="true" />
-            </a>
-            <p className="about-divider">{copy.aboutFemaleCredit}</p>
-            <a href="https://lod.humanatlas.io/ref-organ/united-female/v1.5" target="_blank" rel="noreferrer">
-              {copy.aboutFemaleDatasetLink} <ArrowUpRight size={14} aria-hidden="true" />
-            </a>
-            <a href="https://doi.org/10.48539/HBM352.BTSQ.586" target="_blank" rel="noreferrer">
-              {copy.aboutFemaleDoiLink} <ArrowUpRight size={14} aria-hidden="true" />
             </a>
             <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
               {copy.aboutCcByLink} <ArrowUpRight size={14} aria-hidden="true" />

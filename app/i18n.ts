@@ -1,7 +1,6 @@
-import { EXPLANATIONS, SYSTEMS, type AtlasId, type Concept, type Locale, type SystemId, type View } from './anatomy.ts';
+import { EXPLANATIONS, SYSTEMS, type Concept, type Locale, type SystemId, type View } from './anatomy.ts';
 
 const STORAGE_LOCALE_KEY = 'human-atlas-locale';
-const STORAGE_MODEL_KEY = 'human-atlas-model';
 
 export function getInitialLocale(): Locale {
   if (typeof window === 'undefined') return 'id';
@@ -20,28 +19,6 @@ export function saveLocale(locale: Locale) {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(STORAGE_LOCALE_KEY, locale);
-  } catch {
-    // Ignore storage restriction.
-  }
-}
-
-export function getInitialModel(): AtlasId {
-  if (typeof window === 'undefined') return 'male';
-  const param = new URLSearchParams(window.location.search).get('model');
-  if (param === 'male' || param === 'female') return param;
-  try {
-    const saved = window.localStorage.getItem(STORAGE_MODEL_KEY);
-    if (saved === 'male' || saved === 'female') return saved;
-  } catch {
-    // Ignore storage restriction.
-  }
-  return 'male';
-}
-
-export function saveModel(model: AtlasId) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(STORAGE_MODEL_KEY, model);
   } catch {
     // Ignore storage restriction.
   }
@@ -103,11 +80,7 @@ export const SYSTEM_COPY: Record<Locale, Record<SystemId, { name: string; descri
     },
     reproductive: {
       name: 'Reproduksi',
-      description: 'Organ reproduksi berperan dalam pembentukan sel kelamin, sekresi hormon reproduksi, dan fungsi reproduksi. Struktur yang tampil mengikuti model pria atau wanita yang dipilih.',
-    },
-    pregnancy: {
-      name: 'Referensi Kehamilan',
-      description: 'Struktur referensi plasenta dan tali pusat dipisahkan dari anatomi dewasa bawaan dan dapat diaktifkan secara manual saat diperlukan.',
+      description: 'Struktur reproduksi pria pada model ini berperan dalam pembentukan, pematangan, penyaluran sperma, serta produksi hormon seks.',
     },
     integumentary: {
       name: 'Permukaan Tubuh',
@@ -135,12 +108,6 @@ export const EXPLANATIONS_ID: Record<string, string> = {
   'urinary bladder': 'Kantung berotot di rongga panggul yang menampung urine dari ginjal melalui ureter sebelum dikeluarkan.',
   trachea: 'Saluran udara utama yang menghubungkan laring dengan bronkus. Cincin tulang rawannya menjaga saluran napas tetap terbuka saat bernapas.',
   diaphragm: 'Otot lebar berbentuk kubah yang memisahkan rongga dada dan perut. Saat berkontraksi, volume rongga dada membesar sehingga udara tertarik masuk ke paru-paru.',
-  uterus: 'Organ berotot di rongga panggul wanita yang dinding dalamnya berubah selama siklus menstruasi dan dapat menopang implantasi serta kehamilan.',
-  vagina: 'Saluran berotot elastis yang menghubungkan serviks (leher rahim) dengan bagian luar tubuh.',
-  ovary: 'Sepasang organ reproduksi wanita yang menyimpan sel telur (oosit) sekaligus menghasilkan hormon reproduksi seperti estrogen dan progesteron.',
-  'mammary gland': 'Jaringan kelenjar pada payudara yang tersusun atas lobus dan saluran susu untuk menghasilkan serta menyalurkan ASI setelah persalinan.',
-  placenta: 'Organ vaskular sementara selama kehamilan yang menjadi tempat pertukaran nutrisi, oksigen, dan zat sisa antara darah ibu dan janin.',
-  'umbilical cord': 'Saluran lentur berisi pembuluh darah yang menghubungkan plasenta dengan janin selama masa kehamilan.',
   kidney: 'Organ berbentuk kacang yang menyaring zat sisa dan kelebihan cairan dari darah menjadi urine sekaligus mengatur tekanan darah serta keseimbangan elektrolit.',
   lungs: 'Sepasang organ berongga di rongga dada tempat oksigen dari udara masuk ke aliran darah dan karbon dioksida dilepaskan.',
   esophagus: 'Saluran berotot yang mengantarkan makanan dan minuman dari tenggorokan menuju lambung.',
@@ -204,23 +171,6 @@ const EXACT_STRUCTURE_ID: Record<string, string> = {
   rectum: 'Rektum',
   gallbladder: 'Kantung Empedu',
   'bile duct': 'Saluran Empedu',
-  uterus: 'Rahim (Uterus)',
-  cervix: 'Serviks (Leher Rahim)',
-  vagina: 'Vagina',
-  ovary: 'Ovarium (Indung Telur)',
-  'uterine tube': 'Tuba Falopi (Saluran Telur)',
-  'fallopian tube': 'Tuba Falopi',
-  'mammary gland': 'Kelenjar Susu (Payudara)',
-  nipple: 'Puting Susu',
-  areola: 'Areola',
-  placenta: 'Plasenta',
-  'umbilical cord': 'Tali Pusat',
-  'umbilical artery': 'Arteri Tali Pusat',
-  'umbilical vein': 'Vena Tali Pusat',
-  amnion: 'Amnion (Selaput Ketuban)',
-  'basal plate': 'Lempeng Basal Plasenta',
-  'chorionic plate': 'Lempeng Korionik Plasenta',
-  'placenta vessels': 'Pembuluh Darah Plasenta',
   prostate: 'Prostat',
   testis: 'Testis',
   epididymis: 'Epididimis',
@@ -342,20 +292,6 @@ const ID_TO_EN_SEARCH_TERMS: Record<string, string[]> = {
   'usus besar': ['large intestine', 'colon', 'cecum', 'rectum'],
   'usus buntu': ['appendix'],
   empedu: ['gallbladder', 'bile'],
-  rahim: ['uterus', 'uterine', 'cervix', 'endometrium', 'myometrium'],
-  'leher rahim': ['cervix', 'cervical'],
-  ovarium: ['ovary', 'ovarian'],
-  'indung telur': ['ovary', 'ovarian'],
-  'tuba falopi': ['uterine tube', 'fallopian'],
-  'saluran telur': ['uterine tube', 'fallopian'],
-  vagina: ['vagina', 'cervicovaginal'],
-  payudara: ['mammary', 'breast', 'nipple', 'areola'],
-  'kelenjar susu': ['mammary', 'lactiferous'],
-  puting: ['nipple'],
-  plasenta: ['placenta', 'chorionic', 'basal plate'],
-  'tali pusat': ['umbilical'],
-  ketuban: ['amnion'],
-  kehamilan: ['placenta', 'umbilical', 'amnion', 'chorionic'],
   prostat: ['prostate'],
   testis: ['testis', 'testicular'],
   tiroid: ['thyroid'],
@@ -412,7 +348,7 @@ export function translateStructureName(name: string, locale: Locale): string {
 
   if (EXACT_STRUCTURE_ID[lower]) return EXACT_STRUCTURE_ID[lower];
 
-  // Handle simple trailing L / R markers from HRA Female naming (e.g., "mammary gland L", "eye R").
+  // Handle trailing L / R laterality markers when present.
   const trailingSide = lower.match(/^(.+?)\s+([lr])$/);
   if (trailingSide) {
     const [, base, side] = trailingSide;
@@ -518,9 +454,11 @@ export interface UiStrings {
   eyebrow: string;
   appTitle: string;
   modeledPiecesMeta: (count: string, source: string) => string;
-  modelGroupLabel: string;
-  modelMale: string;
-  modelFemale: string;
+  qualityGroupLabel: string;
+  qualityLite: string;
+  qualityFull: string;
+  qualityLiteTitle: string;
+  qualityFullTitle: string;
   languageGroupLabel: string;
   languageSwitchAria: (nextLocale: Locale) => string;
   searchButton: string;
@@ -551,7 +489,6 @@ export interface UiStrings {
   resetViewAria: string;
   resetLabel: string;
   captionAdultMale: string;
-  captionAdultFemale: string;
   captionSelectedFallback: string;
   captionInventory: string;
   captionSeparated: string;
@@ -565,7 +502,7 @@ export interface UiStrings {
   pinchToZoom: string;
   tapToInspect: string;
   sourceAndCredits: string;
-  loadingTitle: (modelLabel: string) => string;
+  loadingTitle: (qualityLabel: string) => string;
   loadingProgress: (progress: number, count: string) => string;
   reloadViewer: string;
   catalogueLoadError: string;
@@ -589,18 +526,13 @@ export interface UiStrings {
   aboutSubtitle: string;
   aboutMaleHeading: string;
   aboutMaleBody: string;
-  aboutFemaleHeading: string;
-  aboutFemaleBody: string;
   aboutCaveat: string;
   aboutDisclaimer: string;
   aboutSourcesHeading: string;
   aboutMaleCredit: string;
-  aboutFemaleCredit: string;
   aboutDatasetLicense: string;
   aboutOriginalGeometry: string;
   aboutSourcePublication: string;
-  aboutFemaleDatasetLink: string;
-  aboutFemaleDoiLink: string;
   aboutCcByLink: string;
 }
 
@@ -610,9 +542,11 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     eyebrow: 'ANATOMI INTERAKTIF',
     appTitle: 'Atlas Manusia',
     modeledPiecesMeta: (count, source) => `${count} bagian model · ${source}`,
-    modelGroupLabel: 'Pilih model anatomi',
-    modelMale: 'Pria',
-    modelFemale: 'Wanita',
+    qualityGroupLabel: 'Pilih mode kualitas 3D',
+    qualityLite: 'Ringan',
+    qualityFull: 'Penuh',
+    qualityLiteTitle: 'Mode Ringan: geometri lebih kecil dan hemat GPU untuk HP serta PC standar',
+    qualityFullTitle: 'Mode Penuh: detail geometri maksimum (2,28 juta segitiga)',
     languageGroupLabel: 'Pilih bahasa antarmuka',
     languageSwitchAria: next => (next === 'en' ? 'Ganti bahasa ke English' : 'Ganti bahasa ke Bahasa Indonesia'),
     searchButton: 'Cari struktur',
@@ -629,9 +563,9 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     hideAll: 'Sembunyikan',
     searchHeading: 'Cari struktur',
     closeSearchAria: 'Tutup pencarian',
-    searchPlaceholder: 'Jantung, rahim, femur, saraf…',
+    searchPlaceholder: 'Jantung, hati, femur, saraf…',
     searchInputAria: 'Cari struktur anatomi dalam bahasa Indonesia atau Inggris',
-    searchEmpty: 'Struktur tidak ditemukan. Coba istilah Indonesia atau Inggris (misalnya jantung, hati, rahim, femur).',
+    searchEmpty: 'Struktur tidak ditemukan. Coba istilah Indonesia atau Inggris (misalnya jantung, hati, otak, femur).',
     searchNoteMatches: 'Menampilkan hingga 80 hasil. Persempit kata kunci untuk struktur yang lebih kecil.',
     searchNoteDefault: 'Pilih organ utama atau ketik istilah anatomi Indonesia maupun Inggris.',
     pieceCount: count => `${formatNumber(count, 'id')} bagian`,
@@ -648,7 +582,6 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     resetViewAria: 'Atur ulang tampilan dan lapisan',
     resetLabel: 'Atur ulang',
     captionAdultMale: 'MANUSIA DEWASA · PRIA',
-    captionAdultFemale: 'MANUSIA DEWASA · WANITA',
     captionSelectedFallback: 'STRUKTUR TERPILIH',
     captionInventory: 'INVENTARIS ANATOMI',
     captionSeparated: 'STRUKTUR TERPISAH',
@@ -662,7 +595,7 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     pinchToZoom: 'Cubit atau gulir untuk perbesar',
     tapToInspect: 'Ketuk untuk memeriksa',
     sourceAndCredits: 'Sumber & kredit',
-    loadingTitle: modelLabel => `Menyiapkan anatomi ${modelLabel}`,
+    loadingTitle: qualityLabel => `Menyiapkan anatomi (${qualityLabel})`,
     loadingProgress: (progress, count) => `${progress}% · Memuat ${count} bagian`,
     reloadViewer: 'Muat ulang penampil',
     catalogueLoadError: 'Katalog anatomi gagal dimuat. Periksa koneksi lalu coba muat ulang.',
@@ -683,21 +616,16 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     clearSelection: 'Hapus pilihan',
     aboutEyebrow: 'SUMBER & RUANG LINGKUP',
     aboutTitle: 'Mengenal anatomi manusia.',
-    aboutSubtitle: 'Jelajahi model referensi anatomi pria dan wanita secara interaktif dalam 3D.',
-    aboutMaleHeading: 'Pria · BodyParts3D 4.0',
-    aboutMaleBody: '2.234 mesh individu dan 3.432 konsep bernama dari referensi anatomi pria dewasa.',
-    aboutFemaleHeading: 'Wanita · Human Reference Atlas v1.5',
-    aboutFemaleBody: '888 mesh sumber dan 1.073 konsep dari referensi anatomi wanita dewasa, mencakup permukaan tubuh, organ utama, dan reproduksi wanita. Cakupan rangka dan otot bersifat parsial; 8 struktur plasenta dan tali pusat ditempatkan di lapisan Referensi Kehamilan yang disembunyikan secara bawaan.',
+    aboutSubtitle: 'Jelajahi model referensi anatomi manusia dewasa secara interaktif dalam 3D.',
+    aboutMaleHeading: 'BodyParts3D 4.0',
+    aboutMaleBody: '2.234 mesh individu dan 3.432 konsep bernama dari referensi anatomi pria dewasa. Tersedia mode Ringan untuk HP dan PC spesifikasi rendah serta mode Penuh untuk detail geometri maksimum.',
     aboutCaveat: 'Model referensi ini tidak mencakup seluruh variasi anatomi manusia. Satu konsep bernama dapat terdiri dari beberapa bagian; setiap mesh sumber dirender sekali.',
     aboutDisclaimer: 'Warna dan pengelompokan sistem dirancang untuk keperluan eksplorasi. Geometri disederhanakan untuk web, dan penjelasan singkat bersifat edukatif. Aplikasi ini adalah referensi anatomi, bukan alat diagnostik atau bedah.',
     aboutSourcesHeading: 'Sumber Data & Lisensi',
     aboutMaleCredit: 'BodyParts3D, © The Database Center for Life Science (DBCLS), berlisensi CC Attribution 4.0 International.',
-    aboutFemaleCredit: 'Kristen Browne & Heidi Schlehlein, Human Reference Atlas / HuBMAP, 3D Reference Organ Set for Female v1.5 (2023), berlisensi CC Attribution 4.0 International.',
     aboutDatasetLicense: 'Lisensi dataset BodyParts3D',
     aboutOriginalGeometry: 'Geometri & metadata asli BodyParts3D',
     aboutSourcePublication: 'Publikasi ilmiah BodyParts3D',
-    aboutFemaleDatasetLink: 'Dataset Human Reference Atlas Female v1.5',
-    aboutFemaleDoiLink: 'DOI resmi HRA Female v1.5',
     aboutCcByLink: 'Ketentuan lisensi CC BY 4.0',
   },
   en: {
@@ -705,9 +633,11 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     eyebrow: 'INTERACTIVE ANATOMY',
     appTitle: 'Human Atlas',
     modeledPiecesMeta: (count, source) => `${count} modeled pieces · ${source}`,
-    modelGroupLabel: 'Choose anatomy model',
-    modelMale: 'Male',
-    modelFemale: 'Female',
+    qualityGroupLabel: 'Choose 3D quality mode',
+    qualityLite: 'Lite',
+    qualityFull: 'Full',
+    qualityLiteTitle: 'Lite mode: smaller geometry and lower GPU load for phones and low-spec PCs',
+    qualityFullTitle: 'Full mode: maximum geometry detail (2.28M triangles)',
     languageGroupLabel: 'Choose interface language',
     languageSwitchAria: next => (next === 'id' ? 'Switch language to Bahasa Indonesia' : 'Switch language to English'),
     searchButton: 'Find a structure',
@@ -724,7 +654,7 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     hideAll: 'Hide all',
     searchHeading: 'Find a structure',
     closeSearchAria: 'Close search',
-    searchPlaceholder: 'Heart, uterus, femur, cranial nerve…',
+    searchPlaceholder: 'Heart, liver, femur, cranial nerve…',
     searchInputAria: 'Search named anatomical structures',
     searchEmpty: 'No structures match your search.',
     searchNoteMatches: 'Showing up to 80 matches. Refine your search to find smaller structures.',
@@ -743,7 +673,6 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     resetViewAria: 'Reset view and layers',
     resetLabel: 'Reset',
     captionAdultMale: 'ADULT HUMAN · MALE',
-    captionAdultFemale: 'ADULT HUMAN · FEMALE',
     captionSelectedFallback: 'SELECTED STRUCTURE',
     captionInventory: 'ANATOMICAL INVENTORY',
     captionSeparated: 'SEPARATED STRUCTURES',
@@ -757,7 +686,7 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     pinchToZoom: 'Pinch to zoom',
     tapToInspect: 'Tap to inspect',
     sourceAndCredits: 'Source & credits',
-    loadingTitle: modelLabel => `Preparing ${modelLabel.toLowerCase()} anatomy`,
+    loadingTitle: qualityLabel => `Preparing anatomy (${qualityLabel})`,
     loadingProgress: (progress, count) => `${progress}% · Loading ${count} pieces`,
     reloadViewer: 'Reload viewer',
     catalogueLoadError: 'The anatomy catalogue could not be loaded.',
@@ -778,21 +707,16 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     clearSelection: 'Clear selection',
     aboutEyebrow: 'SOURCE & SCOPE',
     aboutTitle: 'A body, revealed.',
-    aboutSubtitle: 'Explore adult male and female reference anatomy in interactive 3D.',
-    aboutMaleHeading: 'Male · BodyParts3D 4.0',
-    aboutMaleBody: '2,234 individual meshes and 3,432 named concepts from an adult male reference anatomy.',
-    aboutFemaleHeading: 'Female · Human Reference Atlas v1.5',
-    aboutFemaleBody: '888 source meshes and 1,073 concepts from an adult female reference assembly including body surface, major organs, and female reproductive anatomy. Skeleton and muscle coverage is partial; 8 placental and umbilical structures are grouped under Pregnancy reference and hidden by default.',
-    aboutCaveat: 'These references do not contain every human structure or variation. Named concepts can contain multiple pieces; each source mesh is rendered once.',
+    aboutSubtitle: 'Explore adult human reference anatomy in interactive 3D.',
+    aboutMaleHeading: 'BodyParts3D 4.0',
+    aboutMaleBody: '2,234 individual meshes and 3,432 named concepts from an adult male reference anatomy. Includes Lite mode for mobile and low-spec devices alongside Full mode for maximum geometry detail.',
+    aboutCaveat: 'This reference does not contain every human structure or variation. Named concepts can contain multiple pieces; each source mesh is rendered once.',
     aboutDisclaimer: 'Colors and system groupings are designed for exploration. The geometry is simplified for the web, and short explanations provide general educational context. This is an anatomical reference, not a diagnostic or surgical tool.',
     aboutSourcesHeading: 'Sources & Licenses',
     aboutMaleCredit: 'BodyParts3D, © The Database Center for Life Science (DBCLS), licensed under CC Attribution 4.0 International.',
-    aboutFemaleCredit: 'Kristen Browne & Heidi Schlehlein, Human Reference Atlas / HuBMAP, 3D Reference Organ Set for Female v1.5 (2023), licensed under CC Attribution 4.0 International.',
     aboutDatasetLicense: 'BodyParts3D dataset license',
     aboutOriginalGeometry: 'BodyParts3D original geometry & metadata',
     aboutSourcePublication: 'BodyParts3D source publication',
-    aboutFemaleDatasetLink: 'Human Reference Atlas Female v1.5 dataset',
-    aboutFemaleDoiLink: 'HRA Female v1.5 official DOI',
     aboutCcByLink: 'CC BY 4.0 license terms',
   },
 };

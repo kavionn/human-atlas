@@ -24,7 +24,9 @@
 
 /* Modern studio surfaces and shadcn control treatments. */
 :root{font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--primary-foreground:#ffffff;--radius:.75rem;-webkit-font-smoothing:antialiased}
-.glass{border-radius:16px;box-shadow:0 2px 5px #24334403,0 16px 48px #24334407;backdrop-filter:blur(24px)}
+.glass{border-radius:16px;box-shadow:0 2px 5px #24334403,0 16px 48px #24334407;backdrop-filter:blur(12px)}
+[data-quality='lite'] .glass{background:#fffffff7;backdrop-filter:none;border-color:#25384a1f;box-shadow:0 4px 16px #2433440a}
+.layers-panel,.bottom-dock,.detail-sheet{contain:layout style}
 h1{display:flex;align-items:center;gap:12px;font-size:32px;font-weight:600;letter-spacing:-1.3px;margin:10px 0 8px}
 h1 .edition{font-family:inherit;font-weight:500;font-size:10px;letter-spacing:.03em;margin:0;opacity:1;color:#697782;border-color:var(--border);padding:2px 6px;border-radius:6px}
 .eyebrow{font-size:10px;font-weight:600;letter-spacing:.14em}
@@ -87,16 +89,16 @@ h1 .edition{font-family:inherit;font-weight:500;font-size:10px;letter-spacing:.0
 
 @media(max-height:600px) and (orientation:landscape){body:has(.detail-sheet) .bottom-dock{left:12px;right:324px;width:auto;transform:none;max-width:none;margin:0}}
 
-/* Model (Male/Female) & Language (ID/EN) switchers and bilingual structure typography. */
+/* Quality (Lite/Full) & Language (ID/EN) switchers and bilingual structure typography. */
 button:disabled{cursor:not-allowed}
 .eyebrow{color:#525e6a}
 .identity-meta{color:#4e5a66}
 .identity-controls{margin-top:12px;display:flex;align-items:center;gap:8px;pointer-events:auto}
-.model-switcher{display:inline-flex;gap:3px;padding:3px;border-radius:10px;background:#e4e8ec;border:1px solid #18253618;pointer-events:auto}
-.model-switcher button{min-height:34px;min-width:74px;padding:0 12px;border-radius:7px;font-size:12px;font-weight:500;color:#394957;background:transparent;border:0;cursor:pointer}
-.model-switcher button:hover{color:#182536;background:#ffffff99}
-.model-switcher button.active{background:#263b48;color:#ffffff;box-shadow:0 1px 3px #18253620}
-.model-switcher button.active:hover{background:#263b48;color:#ffffff}
+.quality-switcher{display:inline-flex;gap:3px;padding:3px;border-radius:10px;background:#e4e8ec;border:1px solid #18253618;pointer-events:auto}
+.quality-switcher button{min-height:34px;min-width:74px;padding:0 12px;border-radius:7px;font-size:12px;font-weight:500;color:#394957;background:transparent;border:0;cursor:pointer}
+.quality-switcher button:hover{color:#182536;background:#ffffff99}
+.quality-switcher button.active{background:#263b48;color:#ffffff;box-shadow:0 1px 3px #18253620}
+.quality-switcher button.active:hover{background:#263b48;color:#ffffff}
 .lang-switcher{display:inline-flex;gap:2px;padding:3px;height:42px;border-radius:10px;border:1px solid var(--border);background:#ffffffeb;align-items:center}
 .lang-switcher button{height:34px;min-width:36px;padding:0 9px;border:0;border-radius:7px;font-size:12px;font-weight:600;letter-spacing:.03em;color:#394957;background:transparent;gap:0}
 .lang-switcher button:hover{background:#edf0f2;color:#182536}
@@ -112,12 +114,13 @@ button:disabled{cursor:not-allowed}
 .context-note,.panel-foot,.panel-foot button,.system-count,.scene-caption,.studio-footer,.studio-footer button{color:#525e6a}
 @media(min-width:1400px){.layers-panel{top:244px}}
 @media(max-width:767px){
+ .glass{background:#fffffff7;backdrop-filter:none}
  .identity{max-width:calc(100vw - 124px)}
  h1{font-size:24px;gap:7px;letter-spacing:-.8px;margin:6px 0 5px}
  .lang-switcher{display:none}
  .lang-mobile-toggle{display:inline-flex}
  .identity-controls{margin-top:8px}
- .model-switcher button{min-height:44px;min-width:74px;font-size:13px;padding:0 13px}
+ .quality-switcher button{min-height:44px;min-width:74px;font-size:13px;padding:0 13px}
  .view-controls{top:max(162px,calc(env(safe-area-inset-top) + 144px))}
  .search-panel{top:max(160px,calc(env(safe-area-inset-top) + 142px))}
  .layers-panel.mobile-open{max-height:calc(100dvh - 306px)}
@@ -126,13 +129,13 @@ button:disabled{cursor:not-allowed}
 @media(max-width:350px){
  .identity{max-width:calc(100vw - 116px)}
  h1{font-size:20px;gap:5px;letter-spacing:-.5px}
- .model-switcher button{min-width:66px;padding:0 10px;font-size:12px}
+ .quality-switcher button{min-width:66px;padding:0 10px;font-size:12px}
  .lang-mobile-toggle{min-width:52px;padding:0 9px}
  .layers-panel.mobile-open{max-height:calc(100dvh - 300px)}
 }
 @media(max-height:600px) and (orientation:landscape){
  .identity-controls{margin-top:6px}
- .model-switcher button{min-height:36px;min-width:68px}
+ .quality-switcher button{min-height:36px;min-width:68px}
  .lang-mobile-toggle{min-height:36px;min-width:50px}
  .layers-panel.mobile-open{top:12px;max-height:none}
  .view-controls{top:76px}

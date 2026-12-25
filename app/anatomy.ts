@@ -1,4 +1,5 @@
-export type AtlasId = 'male' | 'female';
+import type { QualityMode } from './performance';
+
 export type Locale = 'id' | 'en';
 export type SystemId =
   | 'skeletal'
@@ -10,7 +11,6 @@ export type SystemId =
   | 'respiratory'
   | 'urinary'
   | 'reproductive'
-  | 'pregnancy'
   | 'lymphatic'
   | 'endocrine'
   | 'integumentary'
@@ -18,36 +18,17 @@ export type SystemId =
   | 'sensory'
   | 'cardiac';
 
-export interface AtlasModelConfig {
-  id: AtlasId;
-  url: string;
-  sourceName: string;
-  sourceUrl: string;
-  defaultPartsCount: number;
-  defaultConceptsCount: number;
-  featuredConcepts: string[];
-}
-
-export const ATLAS_MODELS: Record<AtlasId, AtlasModelConfig> = {
-  male: {
-    id: 'male',
-    url: '/models/atlas.json',
-    sourceName: 'BodyParts3D',
-    sourceUrl: 'https://lifesciencedb.jp/bp3d/',
-    defaultPartsCount: 2234,
-    defaultConceptsCount: 3432,
-    featuredConcepts: ['heart', 'brain', 'liver', 'stomach', 'spleen', 'pancreas', 'urinary bladder', 'trachea'],
-  },
-  female: {
-    id: 'female',
-    url: '/models/atlas-female.json',
-    sourceName: 'Human Reference Atlas v1.5',
-    sourceUrl: 'https://lod.humanatlas.io/ref-organ/united-female/v1.5',
-    defaultPartsCount: 888,
-    defaultConceptsCount: 1073,
-    featuredConcepts: ['heart', 'liver', 'uterus', 'ovary', 'kidney', 'spleen', 'pancreas', 'urinary bladder', 'mammary gland', 'lungs'],
-  },
-};
+export const ATLAS_CONFIG = {
+  sourceName: 'BodyParts3D',
+  sourceUrl: 'https://lifesciencedb.jp/bp3d/',
+  defaultPartsCount: 2234,
+  defaultConceptsCount: 3432,
+  featuredConcepts: ['heart', 'brain', 'liver', 'stomach', 'spleen', 'pancreas', 'urinary bladder', 'trachea'],
+  urls: {
+    lite: '/models/atlas-lite.json',
+    full: '/models/atlas.json',
+  } as Record<QualityMode, string>,
+} as const;
 
 export const SYSTEMS: { id: SystemId; name: string; color: string; description: string }[] = [
   { id: 'skeletal', name: 'Skeleton', color: '#e2d9ba', description: 'Bones form the supporting framework of the body, protect organs, and provide attachment points for muscles. Their internal tissue also stores minerals and produces blood cells.' },
@@ -62,8 +43,7 @@ export const SYSTEMS: { id: SystemId; name: string; color: string; description: 
   { id: 'urinary', name: 'Urinary', color: '#b47961', description: 'The kidneys filter blood and regulate fluid, electrolyte, and acid-base balance. Urine travels through the ureters to the bladder and exits through the urethra.' },
   { id: 'lymphatic', name: 'Lymphatic', color: '#879f7c', description: 'Lymphatic vessels return excess tissue fluid to the circulation. Lymph nodes and other lymphoid organs support immune surveillance and responses.' },
   { id: 'endocrine', name: 'Endocrine', color: '#c5a09a', description: 'Endocrine organs release hormones into the blood to coordinate processes such as metabolism, growth, stress responses, and reproduction.' },
-  { id: 'reproductive', name: 'Reproductive', color: '#bda098', description: 'Reproductive organs participate in gamete production, hormone secretion, and reproduction. The selected reference model determines the anatomy represented.' },
-  { id: 'pregnancy', name: 'Pregnancy reference', color: '#bd7f96', description: 'Placental and umbilical reference structures are kept separate from the default adult anatomy and can be toggled on when needed.' },
+  { id: 'reproductive', name: 'Reproductive', color: '#bda098', description: 'The male reproductive structures represented here contribute to sperm production, maturation, transport, and the production of sex hormones.' },
   { id: 'integumentary', name: 'Body surface', color: '#ba9b7d', description: 'The body surface provides an outer anatomical reference. The integumentary system forms a protective barrier and contributes to sensation and temperature regulation.' },
   { id: 'connective', name: 'Connective tissue', color: '#aec3bb', description: 'Cartilage, ligaments, and other connective tissues support, connect, and separate structures. Their roles include stabilizing joints and distributing mechanical loads.' },
 ];
@@ -90,7 +70,7 @@ export interface Concept {
 
 export interface Atlas {
   version: string;
-  sex?: AtlasId;
+  sex?: 'male';
   source?: string;
   scope?: string;
   parts: Part[];
@@ -133,19 +113,12 @@ export const EXPLANATIONS: Record<string, string> = {
   heart: 'A muscular pump in the chest. Its right side sends blood to the lungs; its left side sends blood through the systemic circulation.',
   liver: 'A large organ beneath the right side of the diaphragm. It processes absorbed nutrients, produces bile, and synthesizes many proteins carried in the blood.',
   brain: 'The central organ of the nervous system. Its interconnected regions support perception, movement, memory, language, and the regulation of bodily functions.',
-  'allen brain': 'The central organ of the nervous system. Its interconnected regions support perception, movement, memory, language, and the regulation of bodily functions.',
   stomach: 'A muscular chamber between the esophagus and small intestine. It stores and mixes food with acid and enzymes before releasing it into the duodenum.',
   spleen: 'A lymphoid organ in the upper left abdomen. It filters blood, removes aging blood cells, and participates in immune responses.',
   pancreas: 'An abdominal organ with digestive and endocrine roles. It supplies enzymes to the small intestine and releases hormones including insulin and glucagon.',
   'urinary bladder': 'A muscular reservoir in the pelvis that stores urine arriving from the kidneys through the ureters.',
   trachea: 'The main airway connecting the larynx to the bronchi. Its cartilage supports keep the airway open during breathing.',
   diaphragm: 'A broad muscle separating the chest and abdomen. When it contracts, it increases chest volume and helps draw air into the lungs.',
-  uterus: 'A muscular organ in the pelvis whose lining changes through the menstrual cycle and can support implantation and pregnancy.',
-  vagina: 'A muscular canal connecting the cervix with the exterior of the body.',
-  ovary: 'A paired female reproductive organ containing oocytes that also produces reproductive hormones such as estrogen and progesterone.',
-  'mammary gland': 'Glandular breast tissue composed of lobes and ducts that produces and delivers milk after childbirth.',
-  placenta: 'A temporary vascular organ formed during pregnancy that exchanges nutrients, gases, and wastes between maternal and fetal blood.',
-  'umbilical cord': 'A flexible cord carrying blood vessels between the placenta and the developing fetus during pregnancy.',
   kidney: 'A bean-shaped organ that filters waste and excess fluid from the blood to form urine while regulating blood pressure and electrolytes.',
   lungs: 'Paired spongy organs in the chest where inhaled oxygen enters the bloodstream and carbon dioxide is released.',
   esophagus: 'A muscular tube carrying swallowed food and liquid from the throat down to the stomach.',

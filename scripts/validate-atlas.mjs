@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 
 const EXPECTED = {
   'atlas.json': { parts: 2234, concepts: 3432 },
-  'atlas-female.json': { parts: 888, concepts: 1073 },
+  'atlas-lite.json': { parts: 2234, concepts: 3432 },
 };
 
 const targets = process.argv.slice(2).length > 0 ? process.argv.slice(2) : Object.keys(EXPECTED);
 const base = new URL('../public/models/', import.meta.url);
+const stats = {};
 
 for (const filename of targets) {
   const atlas = JSON.parse(fs.readFileSync(new URL(filename, base), 'utf8'));
@@ -28,6 +29,7 @@ for (const filename of targets) {
     return b;
   });
   let tris = 0;
+  let verts = 0;
   for (const p of atlas.parts) {
     assert.ok(p.name.trim() && p.name !== '-' && !p.name.includes('Bounds('));
     assert.ok(p.conceptId !== '-');
@@ -40,11 +42,33 @@ for (const filename of targets) {
     for (const i of indices) assert.ok(i < p.vertexCount, `${p.id}: invalid vertex`);
     for (const value of pos) assert.ok(Number.isFinite(value));
     tris += p.indexCount / 3;
+    verts += p.vertexCount;
   }
   for (const c of atlas.concepts) {
     assert.ok(c.elements.length);
     for (const id of c.elements) assert.ok(ids.has(id), `${c.id}: missing ${id}`);
   }
   assert.equal(tris, atlas.triangles, `${filename}: triangle count mismatch`);
+  stats[filename] = {
+    tris,
+    verts,
+    gzBytes: atlas.chunks.reduce((sum, c) => sum + (c.gzipBytes ?? c.bytes), 0),
+  };
   console.log(`${filename}: verified ${ids.size} meshes, ${atlas.concepts.length} concepts, ${tris.toLocaleString()} triangles, and every binary/gzip buffer.`);
 }
+
+if (stats['atlas.json'] && stats['atlas-lite.json']) {
+  assert.ok(
+    stats['atlas-lite.json'].tris < stats['atlas.json'].tris * 0.35,
+    'atlas-lite.json should reduce triangle count by at least 65% compared to atlas.json',
+  );
+  assert.ok(
+    stats['atlas-lite.json'].gzBytes < stats['atlas.json'].gzBytes * 0.3,
+    'atlas-lite.json compressed size should be under 30% of atlas.json',
+  );
+  console.log(
+    `Lite vs Full savings: triangles -${Math.round((1 - stats['atlas-lite.json'].tris / stats['atlas.json'].tris) * 100)}%, compressed download -${Math.round((1 - stats['atlas-lite.json'].gzBytes / stats['atlas.json'].gzBytes) * 100)}%.`,
+  );
+}
+
+assert.equal(fs.existsSync(new URL('atlas-female.json', base)), false, 'atlas-female.json must be removed');
