@@ -16,19 +16,22 @@ interface Props {
   quality: QualityMode;
   state: SceneState;
   onSelect: (id: string) => void;
+  onInteract?: () => boolean | void;
   onProgress: (n: number) => void;
   onError: (s: string) => void;
 }
 
-export default function AnatomyScene({ atlas, locale, quality, state, onSelect, onProgress, onError }: Props) {
+export default function AnatomyScene({ atlas, locale, quality, state, onSelect, onInteract, onProgress, onError }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef(state);
   const select = useRef(onSelect);
+  const interact = useRef(onInteract);
   const localeRef = useRef(locale);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   latest.current = state;
   select.current = onSelect;
+  interact.current = onInteract;
   localeRef.current = locale;
 
   useEffect(() => {
@@ -381,11 +384,16 @@ export default function AnatomyScene({ atlas, locale, quality, state, onSelect, 
 
     const fit = (view: string, extent = 0) => {
       const mobile = el.clientWidth < 768;
-      const normalDistance = mobile
-        ? Math.max(4.5, (1.8 * el.clientHeight) / Math.max(160, el.clientHeight - 350) / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))))
+      const landscape = el.clientWidth > el.clientHeight && el.clientHeight <= 600;
+      const reservedHeight = landscape ? 168 : mobile ? 205 : 270;
+      const normalDistance = mobile || landscape
+        ? Math.max(
+            landscape ? 3.85 : 3.9,
+            (1.88 * el.clientHeight) / Math.max(170, el.clientHeight - reservedHeight) / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))),
+          )
         : 4;
-      const reservedHeight = mobile ? 350 : 270;
-      const availableAspect = Math.max(0.35, (el.clientWidth - (mobile ? 40 : 340)) / Math.max(160, el.clientHeight - reservedHeight));
+      const reservedWidth = mobile ? 24 : landscape ? 48 : 340;
+      const availableAspect = Math.max(0.35, (el.clientWidth - reservedWidth) / Math.max(160, el.clientHeight - reservedHeight));
       const atlasDistance =
         (Math.max(packingHeight, packingWidth / availableAspect) / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)))) *
         (el.clientHeight / Math.max(160, el.clientHeight - reservedHeight)) *
@@ -400,7 +408,11 @@ export default function AnatomyScene({ atlas, locale, quality, state, onSelect, 
             : view === 'side'
               ? new T.Vector3(1, 0.02, 0)
               : new T.Vector3(0.35, 0.06, 1).normalize();
-      controls.target.set(extent > 0.1 && el.clientWidth > 767 ? -packingWidth * 0.12 : 0, extent > 0.1 || mobile ? 0.85 : 0.68, 0);
+      controls.target.set(
+        extent > 0.1 && el.clientWidth > 767 && !landscape ? -packingWidth * 0.12 : 0,
+        extent > 0.1 ? 0.85 : landscape ? 0.62 : mobile ? 0.84 : 0.68,
+        0,
+      );
       camera.position.copy(controls.target).addScaledVector(direction, distance);
       controls.update();
       dirty = true;
@@ -428,6 +440,8 @@ export default function AnatomyScene({ atlas, locale, quality, state, onSelect, 
 
     const down = (e: PointerEvent) => {
       hover.hidden = true;
+      // Consume taps that dismiss an open drawer or search panel so they do not select behind it.
+      if (interact.current?.()) return;
       tap.down(e.pointerId, e.clientX, e.clientY, e.pointerType === 'touch' ? 12 : 5);
     };
 
@@ -616,18 +630,18 @@ export default function AnatomyScene({ atlas, locale, quality, state, onSelect, 
             const landscape = w > h && h <= 600;
             let left = 20;
             let right = w - 20;
-            let top = mobile ? 195 : 110;
-            let bottom = h - 170;
+            let top = mobile ? 104 : 110;
+            let bottom = mobile ? h - 104 : h - 170;
             if (s.inspectorOpen) {
               if (landscape) {
-                right = w - 335;
-                top = 100;
-                bottom = h - 125;
+                right = w - 320;
+                top = 64;
+                bottom = h - 24;
               } else if (mobile) {
                 const sheet = document.querySelector('.detail-sheet')?.getBoundingClientRect();
                 const header = document.querySelector('.identity')?.getBoundingClientRect();
-                top = (header?.bottom ?? 138) + 16;
-                bottom = (sheet?.top ?? h * 0.58 - 139) - 16;
+                top = (header?.bottom ?? 72) + 12;
+                bottom = (sheet?.top ?? h * 0.56) - 12;
               } else {
                 right = w - 370;
                 left = w > 1100 ? 285 : 25;

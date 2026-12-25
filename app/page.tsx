@@ -196,16 +196,33 @@ export default function Home() {
 
   const pieceCountLabel = formatNumber(atlas?.parts.length ?? ATLAS_CONFIG.defaultPartsCount, locale);
   const nextLocale: Locale = locale === 'id' ? 'en' : 'id';
+  const detailOpen = details && selectedParts.length > 0;
+  const exploding = state.explode > 0.05;
+
+  const dismissFloatingPanel = () => {
+    if (!panel) return false;
+    setPanel(null);
+    return true;
+  };
 
   return (
-    <main className="studio" data-quality={quality}>
+    <main
+      className="studio"
+      data-quality={quality}
+      data-panel={panel ?? 'none'}
+      data-detail={detailOpen ? 'open' : 'closed'}
+      data-isolated={state.isolate ? 'true' : 'false'}
+      data-exploding={exploding ? 'true' : 'false'}
+      data-about={about ? 'open' : 'closed'}
+    >
       {atlas && (
         <AnatomyScene
           atlas={atlas}
           locale={locale}
           quality={quality}
-          state={{ ...state, inspectorOpen: details && selectedParts.length > 0 }}
+          state={{ ...state, inspectorOpen: detailOpen }}
           onSelect={choosePart}
+          onInteract={dismissFloatingPanel}
           onProgress={n => {
             setProgress(n);
             if (n === 100) setError('');
@@ -461,7 +478,14 @@ export default function Home() {
       </div>
 
       <div className="bottom-dock glass">
-        <Button type="button" variant="ghost" className="mobile-only dock-layers" onClick={() => openPanel('layers')} aria-label={copy.openLayersAria}>
+        <Button
+          type="button"
+          variant="ghost"
+          className={`mobile-only dock-layers ${panel === 'layers' ? 'active' : ''}`}
+          aria-expanded={panel === 'layers'}
+          onClick={() => openPanel('layers')}
+          aria-label={copy.openLayersAria}
+        >
           <Layers3 size={20} aria-hidden="true" />
           <span>{copy.systemsHeading}</span>
         </Button>
